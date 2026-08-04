@@ -72,12 +72,23 @@ def read_models_json(commit: str) -> str:
         return response.read().decode("utf-8")
 
 
-def select_model(data: dict[str, Any]) -> dict[str, Any]:
+def instructions_template(model: dict[str, Any]) -> str | None:
+    model_messages = model.get("model_messages")
+    if not isinstance(model_messages, dict):
+        return None
+
+    instructions = model_messages.get("instructions_template")
+    if not isinstance(instructions, str) or not instructions.strip():
+        return None
+    return instructions
+
+
+def select_model(data: dict[str, Any]) -> tuple[dict[str, Any], str]:
     models = data.get("models")
     if not isinstance(models, list):
         raise SystemExit("models.json must contain a models array")
 
-    candidates: list[dict[str, Any]] = []
+    candidates: list[tuple[dict[str, Any], str]] = []
     for model in models:
         if not isinstance(model, dict):
             continue
@@ -87,19 +98,25 @@ def select_model(data: dict[str, Any]) -> dict[str, Any]:
             continue
         if not isinstance(model.get("priority"), int):
             continue
-        if not isinstance(model.get("base_instructions"), str):
+        instructions = instructions_template(model)
+        if instructions is None:
             continue
-        if not model["base_instructions"].strip():
-            continue
-        candidates.append(model)
+        candidates.append((model, instructions))
 
     if not candidates:
-        raise SystemExit("no list-visible model with priority and base_instructions found")
+        raise SystemExit(
+            "no list-visible model with priority and "
+            "model_messages.instructions_template found"
+        )
 
-    min_priority = min(model["priority"] for model in candidates)
-    selected = [model for model in candidates if model["priority"] == min_priority]
+    min_priority = min(model["priority"] for model, _ in candidates)
+    selected = [
+        (model, instructions)
+        for model, instructions in candidates
+        if model["priority"] == min_priority
+    ]
     if len(selected) != 1:
-        slugs = ", ".join(sorted(str(model.get("slug")) for model in selected))
+        slugs = ", ".join(sorted(str(model.get("slug")) for model, _ in selected))
         raise SystemExit(f"multiple models share priority {min_priority}: {slugs}")
 
     return selected[0]
@@ -112,12 +129,12 @@ def main() -> int:
     if not isinstance(data, dict):
         raise SystemExit("models.json root must be an object")
 
-    model = select_model(data)
+    model, base_instructions = select_model(data)
     slug = model.get("slug")
     if not isinstance(slug, str) or not slug:
         raise SystemExit("selected model must have a slug")
 
-    base_instructions = model["base_instructions"].rstrip() + "\n"
+    base_instructions = base_instructions.rstrip() + "\n"
     previous = TARGET.read_text(encoding="utf-8")
 
     changed = previous != base_instructions
