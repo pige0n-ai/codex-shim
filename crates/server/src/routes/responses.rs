@@ -2103,12 +2103,7 @@ fn chat_message_to_responses_input(msg: &protocol::chat::ChatMessage) -> serde_j
             let text = content_to_string(content);
             serde_json::json!({"type": "message", "role": "user", "content": [{"type": "input_text", "text": text}]})
         }
-        protocol::chat::ChatMessage::Assistant {
-            content,
-            tool_calls: _,
-            reasoning_content: _,
-            ..
-        } => {
+        protocol::chat::ChatMessage::Assistant { content, .. } => {
             let mut obj = serde_json::json!({"type": "message", "role": "assistant"});
             let text = content.as_ref().map(content_to_string).unwrap_or_default();
             obj["content"] = serde_json::json!([{"type": "output_text", "text": text}]);
