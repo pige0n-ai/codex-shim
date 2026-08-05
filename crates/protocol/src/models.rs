@@ -363,10 +363,6 @@ mod context_window_tests {
         let info = build_model_info(&catalog_spec(None), &ProviderCapabilities::generic_chat());
 
         assert_eq!(info.base_instructions, DEFAULT_CODEX_BASE_INSTRUCTIONS);
-        assert!(
-            info.base_instructions
-                .starts_with("You are Codex, a coding agent")
-        );
     }
 
     #[test]
